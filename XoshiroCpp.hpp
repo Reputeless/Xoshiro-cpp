@@ -159,6 +159,8 @@ namespace XoshiroCpp
 
 	private:
 
+		constexpr void advanceState() noexcept;
+
 		state_type m_state;
 	};
 
@@ -218,6 +220,8 @@ namespace XoshiroCpp
 		}
 
 	private:
+
+		constexpr void advanceState() noexcept;
 
 		state_type m_state;
 	};
@@ -279,6 +283,8 @@ namespace XoshiroCpp
 
 	private:
 
+		constexpr void advanceState() noexcept;
+
 		state_type m_state;
 	};
 
@@ -338,6 +344,8 @@ namespace XoshiroCpp
 		}
 
 	private:
+
+		constexpr void advanceState() noexcept;
 
 		state_type m_state;
 	};
@@ -399,6 +407,8 @@ namespace XoshiroCpp
 
 	private:
 
+		constexpr void advanceState() noexcept;
+
 		state_type m_state;
 	};
 
@@ -458,6 +468,8 @@ namespace XoshiroCpp
 		}
 
 	private:
+
+		constexpr void advanceState() noexcept;
 
 		state_type m_state;
 	};
@@ -519,6 +531,8 @@ namespace XoshiroCpp
 
 	private:
 
+		constexpr void advanceState() noexcept;
+
 		state_type m_state;
 	};
 
@@ -578,6 +592,8 @@ namespace XoshiroCpp
 		}
 
 	private:
+
+		constexpr void advanceState() noexcept;
 
 		state_type m_state;
 	};
@@ -639,6 +655,8 @@ namespace XoshiroCpp
 
 	private:
 
+		constexpr void advanceState() noexcept;
+
 		state_type m_state;
 	};
 }
@@ -671,6 +689,342 @@ namespace XoshiroCpp
 		static constexpr std::uint32_t RotL(const std::uint32_t x, const int s) noexcept
 		{
 			return (x << s) | (x >> (32 - s));
+		}
+
+		[[nodiscard]]
+		static constexpr bool IsConstantEvaluated() noexcept
+		{
+# if defined(__cpp_lib_is_constant_evaluated)
+			return std::is_constant_evaluated();
+# elif defined(__has_builtin)
+#	if __has_builtin(__builtin_is_constant_evaluated)
+			return __builtin_is_constant_evaluated();
+#	else
+			return true;
+#	endif
+# elif defined(__GNUC__) && (__GNUC__ >= 9)
+			return __builtin_is_constant_evaluated();
+# elif defined(_MSC_VER) && (_MSC_VER >= 1925)
+			return __builtin_is_constant_evaluated();
+# else
+			return true;
+# endif
+		}
+
+		inline constexpr std::array<std::uint64_t, 4> Xoshiro256JumpPoly =
+		{
+			0x180ec6d33cfd0abaULL, 0xd5a61266f0c9392cULL, 0xa9582618e03fc9aaULL, 0x39abdc4529b1661cULL
+		};
+
+		inline constexpr std::array<std::uint64_t, 4> Xoshiro256LongJumpPoly =
+		{
+			0x76e15d3efefdcbbfULL, 0xc5004e441c522fb3ULL, 0x77710069854ee241ULL, 0x39109bb02acbe635ULL
+		};
+
+		inline constexpr std::array<std::uint64_t, 2> Xoroshiro128JumpPoly =
+		{
+			0xdf900294d8f554a5ULL, 0x170865df4b3201fcULL
+		};
+
+		inline constexpr std::array<std::uint64_t, 2> Xoroshiro128LongJumpPoly =
+		{
+			0xd2a98b26625eee7bULL, 0xdddf9b1090aa7ac1ULL
+		};
+
+		inline constexpr std::array<std::uint64_t, 2> Xoroshiro128PlusPlusJumpPoly =
+		{
+			0x2bd7a6a6e99c2ddcULL, 0x0992ccaf6a6fca05ULL
+		};
+
+		inline constexpr std::array<std::uint64_t, 2> Xoroshiro128PlusPlusLongJumpPoly =
+		{
+			0x360fd5f2cf8d5d99ULL, 0x9c6e6877736c46e3ULL
+		};
+
+		inline constexpr std::array<std::uint32_t, 4> Xoshiro128JumpPoly =
+		{
+			0x8764000bU, 0xf542d2d3U, 0x6fa035c3U, 0x77f2db5bU
+		};
+
+		inline constexpr std::array<std::uint32_t, 4> Xoshiro128LongJumpPoly =
+		{
+			0xb523952eU, 0x0b6f099fU, 0xccf5a0efU, 0x1c580662U
+		};
+
+		inline constexpr void AdvanceXoshiro256(std::array<std::uint64_t, 4>& state) noexcept
+		{
+			const std::uint64_t t = state[1] << 17;
+			state[2] ^= state[0];
+			state[3] ^= state[1];
+			state[1] ^= state[2];
+			state[0] ^= state[3];
+			state[2] ^= t;
+			state[3] = RotL(state[3], 45);
+		}
+
+		inline constexpr void AdvanceXoshiro128(std::array<std::uint32_t, 4>& state) noexcept
+		{
+			const std::uint32_t t = state[1] << 9;
+			state[2] ^= state[0];
+			state[3] ^= state[1];
+			state[1] ^= state[2];
+			state[0] ^= state[3];
+			state[2] ^= t;
+			state[3] = RotL(state[3], 11);
+		}
+
+		template <int A, int B, int C>
+		inline constexpr void AdvanceXoroshiro128(std::array<std::uint64_t, 2>& state) noexcept
+		{
+			const std::uint64_t s0 = state[0];
+			std::uint64_t s1 = state[1];
+			s1 ^= s0;
+			state[0] = RotL(s0, A) ^ s1 ^ (s1 << B);
+			state[1] = RotL(s1, C);
+		}
+
+		template <class State, class AdvanceFn>
+		[[nodiscard]]
+		inline constexpr State JumpScalar(State state, const State& poly, AdvanceFn advance) noexcept
+		{
+			using Word = typename State::value_type;
+			constexpr std::size_t words = std::tuple_size<State>::value;
+			constexpr int bitsPerWord = static_cast<int>(sizeof(Word) * 8);
+
+			State acc{};
+
+			for (const Word jump : poly)
+			{
+				for (int b = 0; b < bitsPerWord; ++b)
+				{
+					if (((jump >> b) & Word{ 1 }) != 0)
+					{
+						for (std::size_t i = 0; i < words; ++i)
+						{
+							acc[i] ^= state[i];
+						}
+					}
+					advance(state);
+				}
+			}
+
+			return acc;
+		}
+
+		// Precomputed GF(2) jump linear map evaluated 4 bits (one nibble) at a time.
+		// Constructed in-place in static storage on first runtime call so there is
+		// no large stack allocation, no static startup cost, and no .rodata bloat.
+		template <class State, std::size_t NumNibbles>
+		struct alignas(64) JumpNibbleTable
+		{
+			std::array<std::array<State, 16>, NumNibbles> entries;
+
+			template <class AdvanceFn>
+			JumpNibbleTable(const State& poly, AdvanceFn advance) noexcept
+				: entries()
+			{
+				using Word = typename State::value_type;
+				constexpr std::size_t words = std::tuple_size<State>::value;
+				constexpr std::size_t nibblesPerWord = (sizeof(Word) * 8) / 4;
+
+				for (std::size_t w = 0; w < words; ++w)
+				{
+					for (std::size_t n = 0; n < nibblesPerWord; ++n)
+					{
+						const std::size_t nibIdx = w * nibblesPerWord + n;
+						State cols[4]{};
+
+						for (std::size_t bit = 0; bit < 4; ++bit)
+						{
+							State basis{};
+							basis[w] = static_cast<Word>(Word{ 1 } << (n * 4 + bit));
+							cols[bit] = JumpScalar(basis, poly, advance);
+						}
+
+						entries[nibIdx][0] = State{};
+
+						for (unsigned v = 1; v < 16; ++v)
+						{
+							unsigned lsb = 0;
+							while (((v >> lsb) & 1U) == 0U)
+							{
+								++lsb;
+							}
+							const unsigned prev = v & (v - 1U);
+							for (std::size_t i = 0; i < words; ++i)
+							{
+								entries[nibIdx][v][i] = entries[nibIdx][prev][i] ^ cols[lsb][i];
+							}
+						}
+					}
+				}
+			}
+		};
+
+		template <class State, std::size_t NumNibbles>
+		[[nodiscard]]
+		inline State ApplyJumpNibbleTable(const State& state, const JumpNibbleTable<State, NumNibbles>& table) noexcept
+		{
+			using Word = typename State::value_type;
+			constexpr std::size_t words = std::tuple_size<State>::value;
+			constexpr std::size_t nibblesPerWord = (sizeof(Word) * 8) / 4;
+
+			State acc{};
+			const auto* base = table.entries.data();
+
+			for (std::size_t w = 0; w < words; ++w)
+			{
+				Word v = state[w];
+
+				for (std::size_t n = 0; n < nibblesPerWord; ++n)
+				{
+					const State& c = base[n][static_cast<std::size_t>(v & Word{ 0xF })];
+					v >>= 4;
+					for (std::size_t i = 0; i < words; ++i)
+					{
+						acc[i] ^= c[i];
+					}
+				}
+				base += nibblesPerWord;
+			}
+
+			return acc;
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint64_t, 4> JumpXoshiro256Runtime(const std::array<std::uint64_t, 4>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint64_t, 4>, 64> table(Xoshiro256JumpPoly, AdvanceXoshiro256);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint64_t, 4> LongJumpXoshiro256Runtime(const std::array<std::uint64_t, 4>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint64_t, 4>, 64> table(Xoshiro256LongJumpPoly, AdvanceXoshiro256);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint64_t, 2> JumpXoroshiro128Runtime(const std::array<std::uint64_t, 2>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint64_t, 2>, 32> table(Xoroshiro128JumpPoly, AdvanceXoroshiro128<24, 16, 37>);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint64_t, 2> LongJumpXoroshiro128Runtime(const std::array<std::uint64_t, 2>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint64_t, 2>, 32> table(Xoroshiro128LongJumpPoly, AdvanceXoroshiro128<24, 16, 37>);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint64_t, 2> JumpXoroshiro128PlusPlusRuntime(const std::array<std::uint64_t, 2>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint64_t, 2>, 32> table(Xoroshiro128PlusPlusJumpPoly, AdvanceXoroshiro128<49, 21, 28>);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint64_t, 2> LongJumpXoroshiro128PlusPlusRuntime(const std::array<std::uint64_t, 2>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint64_t, 2>, 32> table(Xoroshiro128PlusPlusLongJumpPoly, AdvanceXoroshiro128<49, 21, 28>);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint32_t, 4> JumpXoshiro128Runtime(const std::array<std::uint32_t, 4>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint32_t, 4>, 32> table(Xoshiro128JumpPoly, AdvanceXoshiro128);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		[[nodiscard]]
+		inline std::array<std::uint32_t, 4> LongJumpXoshiro128Runtime(const std::array<std::uint32_t, 4>& state) noexcept
+		{
+			static const JumpNibbleTable<std::array<std::uint32_t, 4>, 32> table(Xoshiro128LongJumpPoly, AdvanceXoshiro128);
+			return ApplyJumpNibbleTable(state, table);
+		}
+
+		inline constexpr void JumpXoshiro256(std::array<std::uint64_t, 4>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = JumpXoshiro256Runtime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoshiro256JumpPoly, AdvanceXoshiro256);
+		}
+
+		inline constexpr void LongJumpXoshiro256(std::array<std::uint64_t, 4>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = LongJumpXoshiro256Runtime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoshiro256LongJumpPoly, AdvanceXoshiro256);
+		}
+
+		inline constexpr void JumpXoroshiro128(std::array<std::uint64_t, 2>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = JumpXoroshiro128Runtime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoroshiro128JumpPoly, AdvanceXoroshiro128<24, 16, 37>);
+		}
+
+		inline constexpr void LongJumpXoroshiro128(std::array<std::uint64_t, 2>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = LongJumpXoroshiro128Runtime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoroshiro128LongJumpPoly, AdvanceXoroshiro128<24, 16, 37>);
+		}
+
+		inline constexpr void JumpXoroshiro128PlusPlus(std::array<std::uint64_t, 2>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = JumpXoroshiro128PlusPlusRuntime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoroshiro128PlusPlusJumpPoly, AdvanceXoroshiro128<49, 21, 28>);
+		}
+
+		inline constexpr void LongJumpXoroshiro128PlusPlus(std::array<std::uint64_t, 2>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = LongJumpXoroshiro128PlusPlusRuntime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoroshiro128PlusPlusLongJumpPoly, AdvanceXoroshiro128<49, 21, 28>);
+		}
+
+		inline constexpr void JumpXoshiro128(std::array<std::uint32_t, 4>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = JumpXoshiro128Runtime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoshiro128JumpPoly, AdvanceXoshiro128);
+		}
+
+		inline constexpr void LongJumpXoshiro128(std::array<std::uint32_t, 4>& state) noexcept
+		{
+			if (!IsConstantEvaluated())
+			{
+				state = LongJumpXoshiro128Runtime(state);
+				return;
+			}
+			state = JumpScalar(state, Xoshiro128LongJumpPoly, AdvanceXoshiro128);
 		}
 	}
 
@@ -735,74 +1089,23 @@ namespace XoshiroCpp
 	inline constexpr Xoshiro256Plus::result_type Xoshiro256Plus::operator()() noexcept
 	{
 		const std::uint64_t result = m_state[0] + m_state[3];
-		const std::uint64_t t = m_state[1] << 17;
-		m_state[2] ^= m_state[0];
-		m_state[3] ^= m_state[1];
-		m_state[1] ^= m_state[2];
-		m_state[0] ^= m_state[3];
-		m_state[2] ^= t;
-		m_state[3] = detail::RotL(m_state[3], 45);
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoshiro256Plus::advanceState() noexcept
+	{
+		detail::AdvanceXoshiro256(m_state);
 	}
 
 	inline constexpr void Xoshiro256Plus::jump() noexcept
 	{
-		constexpr std::uint64_t JUMP[] = { 0x180ec6d33cfd0aba, 0xd5a61266f0c9392c, 0xa9582618e03fc9aa, 0x39abdc4529b1661c };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-		std::uint64_t s2 = 0;
-		std::uint64_t s3 = 0;
-
-		for (std::uint64_t jump : JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::JumpXoshiro256(m_state);
 	}
 
 	inline constexpr void Xoshiro256Plus::longJump() noexcept
 	{
-		constexpr std::uint64_t LONG_JUMP[] = { 0x76e15d3efefdcbbf, 0xc5004e441c522fb3, 0x77710069854ee241, 0x39109bb02acbe635 };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-		std::uint64_t s2 = 0;
-		std::uint64_t s3 = 0;
-
-		for (std::uint64_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::LongJumpXoshiro256(m_state);
 	}
 
 	inline constexpr Xoshiro256Plus::result_type Xoshiro256Plus::min() noexcept
@@ -838,74 +1141,23 @@ namespace XoshiroCpp
 	inline constexpr Xoshiro256PlusPlus::result_type Xoshiro256PlusPlus::operator()() noexcept
 	{
 		const std::uint64_t result = detail::RotL(m_state[0] + m_state[3], 23) + m_state[0];
-		const std::uint64_t t = m_state[1] << 17;
-		m_state[2] ^= m_state[0];
-		m_state[3] ^= m_state[1];
-		m_state[1] ^= m_state[2];
-		m_state[0] ^= m_state[3];
-		m_state[2] ^= t;
-		m_state[3] = detail::RotL(m_state[3], 45);
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoshiro256PlusPlus::advanceState() noexcept
+	{
+		detail::AdvanceXoshiro256(m_state);
 	}
 
 	inline constexpr void Xoshiro256PlusPlus::jump() noexcept
 	{
-		constexpr std::uint64_t JUMP[] = { 0x180ec6d33cfd0aba, 0xd5a61266f0c9392c, 0xa9582618e03fc9aa, 0x39abdc4529b1661c };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-		std::uint64_t s2 = 0;
-		std::uint64_t s3 = 0;
-
-		for (std::uint64_t jump : JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::JumpXoshiro256(m_state);
 	}
 
 	inline constexpr void Xoshiro256PlusPlus::longJump() noexcept
 	{
-		constexpr std::uint64_t LONG_JUMP[] = { 0x76e15d3efefdcbbf, 0xc5004e441c522fb3, 0x77710069854ee241, 0x39109bb02acbe635 };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-		std::uint64_t s2 = 0;
-		std::uint64_t s3 = 0;
-
-		for (std::uint64_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::LongJumpXoshiro256(m_state);
 	}
 
 	inline constexpr Xoshiro256PlusPlus::result_type Xoshiro256PlusPlus::min() noexcept
@@ -941,74 +1193,23 @@ namespace XoshiroCpp
 	inline constexpr Xoshiro256StarStar::result_type Xoshiro256StarStar::operator()() noexcept
 	{
 		const std::uint64_t result = detail::RotL(m_state[1] * 5, 7) * 9;
-		const std::uint64_t t = m_state[1] << 17;
-		m_state[2] ^= m_state[0];
-		m_state[3] ^= m_state[1];
-		m_state[1] ^= m_state[2];
-		m_state[0] ^= m_state[3];
-		m_state[2] ^= t;
-		m_state[3] = detail::RotL(m_state[3], 45);
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoshiro256StarStar::advanceState() noexcept
+	{
+		detail::AdvanceXoshiro256(m_state);
 	}
 
 	inline constexpr void Xoshiro256StarStar::jump() noexcept
 	{
-		constexpr std::uint64_t JUMP[] = { 0x180ec6d33cfd0aba, 0xd5a61266f0c9392c, 0xa9582618e03fc9aa, 0x39abdc4529b1661c };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-		std::uint64_t s2 = 0;
-		std::uint64_t s3 = 0;
-
-		for (std::uint64_t jump : JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::JumpXoshiro256(m_state);
 	}
 
 	inline constexpr void Xoshiro256StarStar::longJump() noexcept
 	{
-		constexpr std::uint64_t LONG_JUMP[] = { 0x76e15d3efefdcbbf, 0xc5004e441c522fb3, 0x77710069854ee241, 0x39109bb02acbe635 };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-		std::uint64_t s2 = 0;
-		std::uint64_t s3 = 0;
-
-		for (std::uint64_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::LongJumpXoshiro256(m_state);
 	}
 
 	inline constexpr Xoshiro256StarStar::result_type Xoshiro256StarStar::min() noexcept
@@ -1043,61 +1244,24 @@ namespace XoshiroCpp
 
 	inline constexpr Xoroshiro128Plus::result_type Xoroshiro128Plus::operator()() noexcept
 	{
-		const std::uint64_t s0 = m_state[0];
-		std::uint64_t s1 = m_state[1];
-		const std::uint64_t result = s0 + s1;
-		s1 ^= s0;
-		m_state[0] = detail::RotL(s0, 24) ^ s1 ^ (s1 << 16);
-		m_state[1] = detail::RotL(s1, 37);
+		const std::uint64_t result = m_state[0] + m_state[1];
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoroshiro128Plus::advanceState() noexcept
+	{
+		detail::AdvanceXoroshiro128<24, 16, 37>(m_state);
 	}
 
 	inline constexpr void Xoroshiro128Plus::jump() noexcept
 	{
-		constexpr std::uint64_t JUMP[] = { 0xdf900294d8f554a5, 0x170865df4b3201fc };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-
-		for (std::uint64_t jump : JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
+		detail::JumpXoroshiro128(m_state);
 	}
 
 	inline constexpr void Xoroshiro128Plus::longJump() noexcept
 	{
-		constexpr std::uint64_t LONG_JUMP[] = { 0xd2a98b26625eee7b, 0xdddf9b1090aa7ac1 };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-
-		for (std::uint64_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
+		detail::LongJumpXoroshiro128(m_state);
 	}
 
 	inline constexpr Xoroshiro128Plus::result_type Xoroshiro128Plus::min() noexcept
@@ -1132,61 +1296,24 @@ namespace XoshiroCpp
 
 	inline constexpr Xoroshiro128PlusPlus::result_type Xoroshiro128PlusPlus::operator()() noexcept
 	{
-		const std::uint64_t s0 = m_state[0];
-		std::uint64_t s1 = m_state[1];
-		const std::uint64_t result = detail::RotL(s0 + s1, 17) + s0;
-		s1 ^= s0;
-		m_state[0] = detail::RotL(s0, 49) ^ s1 ^ (s1 << 21);
-		m_state[1] = detail::RotL(s1, 28);
+		const std::uint64_t result = detail::RotL(m_state[0] + m_state[1], 17) + m_state[0];
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoroshiro128PlusPlus::advanceState() noexcept
+	{
+		detail::AdvanceXoroshiro128<49, 21, 28>(m_state);
 	}
 
 	inline constexpr void Xoroshiro128PlusPlus::jump() noexcept
 	{
-		constexpr std::uint64_t JUMP[] = { 0x2bd7a6a6e99c2ddc, 0x0992ccaf6a6fca05 };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-
-		for (std::uint64_t jump : JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
+		detail::JumpXoroshiro128PlusPlus(m_state);
 	}
 
 	inline constexpr void Xoroshiro128PlusPlus::longJump() noexcept
 	{
-		constexpr std::uint64_t LONG_JUMP[] = { 0x360fd5f2cf8d5d99, 0x9c6e6877736c46e3 };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-
-		for (std::uint64_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
+		detail::LongJumpXoroshiro128PlusPlus(m_state);
 	}
 
 	inline constexpr Xoroshiro128PlusPlus::result_type Xoroshiro128PlusPlus::min() noexcept
@@ -1221,61 +1348,24 @@ namespace XoshiroCpp
 
 	inline constexpr Xoroshiro128StarStar::result_type Xoroshiro128StarStar::operator()() noexcept
 	{
-		const std::uint64_t s0 = m_state[0];
-		std::uint64_t s1 = m_state[1];
-		const std::uint64_t result = detail::RotL(s0 * 5, 7) * 9;
-		s1 ^= s0;
-		m_state[0] = detail::RotL(s0, 24) ^ s1 ^ (s1 << 16);
-		m_state[1] = detail::RotL(s1, 37);
+		const std::uint64_t result = detail::RotL(m_state[0] * 5, 7) * 9;
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoroshiro128StarStar::advanceState() noexcept
+	{
+		detail::AdvanceXoroshiro128<24, 16, 37>(m_state);
 	}
 
 	inline constexpr void Xoroshiro128StarStar::jump() noexcept
 	{
-		constexpr std::uint64_t JUMP[] = { 0xdf900294d8f554a5, 0x170865df4b3201fc };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-
-		for (std::uint64_t jump : JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
+		detail::JumpXoroshiro128(m_state);
 	}
 
 	inline constexpr void Xoroshiro128StarStar::longJump() noexcept
 	{
-		constexpr std::uint64_t LONG_JUMP[] = { 0xd2a98b26625eee7b, 0xdddf9b1090aa7ac1 };
-
-		std::uint64_t s0 = 0;
-		std::uint64_t s1 = 0;
-
-		for (std::uint64_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 64; ++b)
-			{
-				if (jump & UINT64_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
+		detail::LongJumpXoroshiro128(m_state);
 	}
 
 	inline constexpr Xoroshiro128StarStar::result_type Xoroshiro128StarStar::min() noexcept
@@ -1319,74 +1409,23 @@ namespace XoshiroCpp
 	inline constexpr Xoshiro128Plus::result_type Xoshiro128Plus::operator()() noexcept
 	{
 		const std::uint32_t result = m_state[0] + m_state[3];
-		const std::uint32_t t = m_state[1] << 9;
-		m_state[2] ^= m_state[0];
-		m_state[3] ^= m_state[1];
-		m_state[1] ^= m_state[2];
-		m_state[0] ^= m_state[3];
-		m_state[2] ^= t;
-		m_state[3] = detail::RotL(m_state[3], 11);
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoshiro128Plus::advanceState() noexcept
+	{
+		detail::AdvanceXoshiro128(m_state);
 	}
 
 	inline constexpr void Xoshiro128Plus::jump() noexcept
 	{
-		constexpr std::uint32_t JUMP[] = { 0x8764000b, 0xf542d2d3, 0x6fa035c3, 0x77f2db5b };
-
-		std::uint32_t s0 = 0;
-		std::uint32_t s1 = 0;
-		std::uint32_t s2 = 0;
-		std::uint32_t s3 = 0;
-
-		for (std::uint32_t jump : JUMP)
-		{
-			for (int b = 0; b < 32; ++b)
-			{
-				if (jump & UINT32_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::JumpXoshiro128(m_state);
 	}
 
 	inline constexpr void Xoshiro128Plus::longJump() noexcept
 	{
-		constexpr std::uint32_t LONG_JUMP[] = { 0xb523952e, 0x0b6f099f, 0xccf5a0ef, 0x1c580662 };
-
-		std::uint32_t s0 = 0;
-		std::uint32_t s1 = 0;
-		std::uint32_t s2 = 0;
-		std::uint32_t s3 = 0;
-
-		for (std::uint32_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 32; ++b)
-			{
-				if (jump & UINT32_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::LongJumpXoshiro128(m_state);
 	}
 
 	inline constexpr Xoshiro128Plus::result_type Xoshiro128Plus::min() noexcept
@@ -1430,74 +1469,23 @@ namespace XoshiroCpp
 	inline constexpr Xoshiro128PlusPlus::result_type Xoshiro128PlusPlus::operator()() noexcept
 	{
 		const std::uint32_t result = detail::RotL(m_state[0] + m_state[3], 7) + m_state[0];
-		const std::uint32_t t = m_state[1] << 9;
-		m_state[2] ^= m_state[0];
-		m_state[3] ^= m_state[1];
-		m_state[1] ^= m_state[2];
-		m_state[0] ^= m_state[3];
-		m_state[2] ^= t;
-		m_state[3] = detail::RotL(m_state[3], 11);
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoshiro128PlusPlus::advanceState() noexcept
+	{
+		detail::AdvanceXoshiro128(m_state);
 	}
 
 	inline constexpr void Xoshiro128PlusPlus::jump() noexcept
 	{
-		constexpr std::uint32_t JUMP[] = { 0x8764000b, 0xf542d2d3, 0x6fa035c3, 0x77f2db5b };
-
-		std::uint32_t s0 = 0;
-		std::uint32_t s1 = 0;
-		std::uint32_t s2 = 0;
-		std::uint32_t s3 = 0;
-
-		for (std::uint32_t jump : JUMP)
-		{
-			for (int b = 0; b < 32; ++b)
-			{
-				if (jump & UINT32_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::JumpXoshiro128(m_state);
 	}
 
 	inline constexpr void Xoshiro128PlusPlus::longJump() noexcept
 	{
-		constexpr std::uint32_t LONG_JUMP[] = { 0xb523952e, 0x0b6f099f, 0xccf5a0ef, 0x1c580662 };
-
-		std::uint32_t s0 = 0;
-		std::uint32_t s1 = 0;
-		std::uint32_t s2 = 0;
-		std::uint32_t s3 = 0;
-
-		for (std::uint32_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 32; ++b)
-			{
-				if (jump & UINT32_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::LongJumpXoshiro128(m_state);
 	}
 
 	inline constexpr Xoshiro128PlusPlus::result_type Xoshiro128PlusPlus::min() noexcept
@@ -1541,74 +1529,23 @@ namespace XoshiroCpp
 	inline constexpr Xoshiro128StarStar::result_type Xoshiro128StarStar::operator()() noexcept
 	{
 		const std::uint32_t result = detail::RotL(m_state[1] * 5, 7) * 9;
-		const std::uint32_t t = m_state[1] << 9;
-		m_state[2] ^= m_state[0];
-		m_state[3] ^= m_state[1];
-		m_state[1] ^= m_state[2];
-		m_state[0] ^= m_state[3];
-		m_state[2] ^= t;
-		m_state[3] = detail::RotL(m_state[3], 11);
+		advanceState();
 		return result;
+	}
+
+	inline constexpr void Xoshiro128StarStar::advanceState() noexcept
+	{
+		detail::AdvanceXoshiro128(m_state);
 	}
 
 	inline constexpr void Xoshiro128StarStar::jump() noexcept
 	{
-		constexpr std::uint32_t JUMP[] = { 0x8764000b, 0xf542d2d3, 0x6fa035c3, 0x77f2db5b };
-
-		std::uint32_t s0 = 0;
-		std::uint32_t s1 = 0;
-		std::uint32_t s2 = 0;
-		std::uint32_t s3 = 0;
-
-		for (std::uint32_t jump : JUMP)
-		{
-			for (int b = 0; b < 32; ++b)
-			{
-				if (jump & UINT32_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::JumpXoshiro128(m_state);
 	}
 
 	inline constexpr void Xoshiro128StarStar::longJump() noexcept
 	{
-		constexpr std::uint32_t LONG_JUMP[] = { 0xb523952e, 0x0b6f099f, 0xccf5a0ef, 0x1c580662 };
-
-		std::uint32_t s0 = 0;
-		std::uint32_t s1 = 0;
-		std::uint32_t s2 = 0;
-		std::uint32_t s3 = 0;
-
-		for (std::uint32_t jump : LONG_JUMP)
-		{
-			for (int b = 0; b < 32; ++b)
-			{
-				if (jump & UINT32_C(1) << b)
-				{
-					s0 ^= m_state[0];
-					s1 ^= m_state[1];
-					s2 ^= m_state[2];
-					s3 ^= m_state[3];
-				}
-				operator()();
-			}
-		}
-
-		m_state[0] = s0;
-		m_state[1] = s1;
-		m_state[2] = s2;
-		m_state[3] = s3;
+		detail::LongJumpXoshiro128(m_state);
 	}
 
 	inline constexpr Xoshiro128StarStar::result_type Xoshiro128StarStar::min() noexcept
